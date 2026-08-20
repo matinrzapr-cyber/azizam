@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بازی بغل انیمه‌ای ❤️</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background-color: #2b2d42;
+            font-family: 'Tahoma', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            font-size: 22px;
+            color: #ffb703;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        #game-container {
+            position: relative;
+            border: 4px solid #fff;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            background-color: #ffe5ec;
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 5px;
+        }
+
+        .btn {
+            width: 50px;
+            height: 50px;
+            background-color: #ffb703;
+            border: none;
+            border-radius: 10px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #000;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #fb8500;
+            transition: transform 0.1s;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #fb8500;
+        }
+
+        .instructions {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #8d99ae;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>پیش پسره برو و بغلش کن! ❤️</h1>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="800" height="450"></canvas>
+    </div>
+
+    <!-- دکمه‌های کنترلی برای گوشی و لمسی -->
+    <div class="controls">
+        <button class="btn" id="btnUp">⬆️</button>
+        <div class="btn-row">
+            <button class="btn" id="btnLeft">⬅️</button>
+            <button class="btn" id="btnDown">⬇️</button>
+            <button class="btn" id="btnRight">➡️</button>
+        </div>
+    </div>
+
+    <p class="instructions">با کلیدهای جهت‌نمای کیبورد (Arrow Keys) یا دکمه‌های بالا حرکت کنید.</p>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // وضعیت کلیدها
+        const keys = {
+            ArrowUp: false,
+            ArrowDown: false,
+            ArrowLeft: false,
+            ArrowRight: false
+        };
+
+        // کاراکتر دختر (بازیکن)
+        const girl = {
+            x: 120,
+            y: 280,
+            radius: 20,
+            speed: 3.5,
+            color: '#ff4d6d'
+        };
+
+        // کاراکتر پسر
+        const boy = {
+            x: 650,
+            y: 280,
+            radius: 20,
+            color: '#4cc9f0'
+        };
+
+        let isHugging = false;
+        let hearts = [];
+
+        // کنترل‌های کیبورد
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+        });
+
+        // پشتیبانی از لمس دکمه‌ها
+        function bindTouch(elementId, keyName) {
+            const btn = document.getElementById(elementId);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyName] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyName] = false; });
+            btn.addEventListener('mousedown', () => { keys[keyName] = true; });
+            btn.addEventListener('mouseup', () => { keys[keyName] = false; });
+        }
+
+        bindTouch('btnUp', 'ArrowUp');
+        bindTouch('btnDown', 'ArrowDown');
+        bindTouch('btnLeft', 'ArrowLeft');
+        bindTouch('btnRight', 'ArrowRight');
+
+        // ایجاد قلبی برای افکت بغل
+        function createHeart() {
+            hearts.push({
+                x: (girl.x + boy.x) / 2 + (Math.random() * 40 - 20),
+                y: (girl.y + boy.y) / 2 - 20,
+                size: Math.random() * 15 + 10,
+                alpha: 1,
+                speedY: Math.random() * 1.5 + 1
+            });
+        }
+
+        // رسم محیط خانه
+        function drawHouse() {
+            // دیوار
+            ctx.fillStyle = '#f8edeb';
+            ctx.fillRect(0, 0, canvas.width, 180);
+
+            // کف اتاق (چوب)
+            ctx.fillStyle = '#e07a5f';
+            ctx.fillRect(0, 180, canvas.width, canvas.height - 180);
+
+            // خط جداسازی دیوار و کف
+            ctx.strokeStyle = '#d8e2dc';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(0, 180);
+            ctx.lineTo(canvas.width, 180);
+            ctx.stroke();
+
+            // پنجره
+            ctx.fillStyle = '#a8dede';
+            ctx.fillRect(320, 30, 160, 100);
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(320, 30, 160, 100);
+            ctx.beginPath();
+            ctx.moveTo(400, 30); ctx.lineTo(400, 130);
+            ctx.moveTo(320, 80); ctx.lineTo(480, 80);
+            ctx.stroke();
+
+            // فرش مرکز خانه
+            ctx.fillStyle = '#f4acb7';
+            ctx.beginPath();
+            ctx.ellipse(400, 300, 180, 70, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // رسم کاراکتر انیمه‌ای پسر
+        function drawBoy(x, y) {
+            // بدن
+            ctx.fillStyle = '#2b2d42';
+            ctx.fillRect(x - 12, y, 24, 30);
+
+            // سر
+            ctx.fillStyle = '#ffdbac';
+            ctx.beginPath();
+            ctx.arc(x, y - 12, 16, 0, Math.PI * 2);
+            ctx.fill();
+
+            // موهای انیمه‌ای پسرانه (تیره)
+            ctx.fillStyle = '#1a1a2e';
+            ctx.beginPath();
+            ctx.arc(x, y - 16, 17, Math.PI, Math.PI * 2);
+            ctx.fill();
+            // چتر مو
+            ctx.beginPath();
+            ctx.moveTo(x - 15, y - 16);
+            ctx.lineTo(x - 5, y - 8);
+            ctx.lineTo(x + 5, y - 16);
+            ctx.lineTo(x + 15, y - 8);
+            ctx.fill();
+
+            // چشم‌ها
+            ctx.fillStyle = '#000';
+            ctx.fillRect(x - 7, y - 14, 3, 5);
+            ctx.fillRect(x + 4, y - 14, 3, 5);
+        }
+
+        // رسم کاراکتر انیمه‌ای دختر
+        function drawGirl(x, y) {
+            // لباس/دامن
+            ctx.fillStyle = '#ff4d6d';
+            ctx.beginPath();
+            ctx.moveTo(x, y - 5);
+            ctx.lineTo(x - 16, y + 30);
+            ctx.lineTo(x + 16, y + 30);
+            ctx.closePath();
+            ctx.fill();
+
+            // موهای بلند پشت
+            ctx.fillStyle = '#ffb703';
+            ctx.beginPath();
+            ctx.arc(x, y - 5, 20, 0, Math.PI * 2);
+            ctx.fill();
+
+            // سر
+            ctx.fillStyle = '#ffdbac';
+            ctx.beginPath();
+            ctx.arc(x, y - 12, 15, 0, Math.PI * 2);
+            ctx.fill();
+
+            // چتر مو
+            ctx.fillStyle = '#ffb703';
+            ctx.beginPath();
+            ctx.arc(x, y - 16, 15, Math.PI * 0.8, Math.PI * 2.2);
+            ctx.fill();
+
+            // چشم‌ها
+            ctx.fillStyle = '#000';
+            ctx.fillRect(x - 6, y - 14, 3, 5);
+            ctx.fillRect(x + 3, y - 14, 3, 5);
+
+            // پاپیون روی سر
+            ctx.fillStyle = '#c77dff';
+            ctx.beginPath();
+            ctx.arc(x - 10, y - 22, 5, 0, Math.PI * 2);
+            ctx.arc(x - 2, y - 22, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // رسم قلب
+        function drawHeartShape(x, y, size, alpha) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = '#ff0054';
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.bezierCurveTo(x - size / 2, y - size / 2, x - size, y + size / 3, x, y + size);
+            ctx.bezierCurveTo(x + size, y + size / 3, x + size / 2, y - size / 2, x, y);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // به‌روزرسانی منطق بازی
+        function update() {
+            if (keys.ArrowUp && girl.y > 190) girl.y -= girl.speed;
+            if (keys.ArrowDown && girl.y < canvas.height - 40) girl.y += girl.speed;
+            if (keys.ArrowLeft && girl.x > 20) girl.x -= girl.speed;
+            if (keys.ArrowRight && girl.x < canvas.width - 20) girl.x += girl.speed;
+
+            // محاسبه فاصله دختر و پسر
+            const dx = girl.x - boy.x;
+            const dy = girl.y - boy.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            // شرط بغل کردن
+            if (distance < 35) {
+                isHugging = true;
+                if (Math.random() < 0.3) {
+                    createHeart();
+                }
+            } else {
+                isHugging = false;
+            }
+
+            // به‌روزرسانی قلب‌ها
+            hearts.forEach((h, index) => {
+                h.y -= h.speedY;
+                h.alpha -= 0.015;
+                if (h.alpha <= 0) hearts.splice(index, 1);
+            });
+        }
+
+        // حلقه اصلی رندر
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawHouse();
+
+            if (isHugging) {
+                // کاراکترها در حالت بغل
+                drawBoy(boy.x, boy.y);
+                drawGirl(boy.x - 10, boy.y); // چسبیده به پسر
+
+                // متن پیغام
+                ctx.fillStyle = '#ff0054';
+                ctx.font = 'bold 24px Tahoma';
+                ctx.textAlign = 'center';
+                ctx.fillText('بغلش کردی! ❤️🥰', canvas.width / 2, 70);
+            } else {
+                drawBoy(boy.x, boy.y);
+                drawGirl(girl.x, girl.y);
+            }
+
+            // رسم قلب‌های شناور
+            hearts.forEach(h => drawHeartShape(h.x, h.y, h.size, h.alpha));
+
+            update();
+            requestAnimationFrame(render);
+        }
+
+        render();
+    </script>
+</body>
+</html>
